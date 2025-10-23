@@ -1,0 +1,1490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thursday Oct 24: Molecular Structure Deep Dive</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+            line-height: 1.6;
+            color: #2d3748;
+            background: #f7fafc;
+            padding: 0;
+            overflow-x: hidden;
+        }
+        .login-screen {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+        }
+        .login-card {
+            background: white;
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            max-width: 400px;
+            width: 100%;
+            text-align: center;
+        }
+        .login-card h1 {
+            color: #2d3748;
+            margin-bottom: 10px;
+        }
+        .login-card p {
+            color: #718096;
+            margin-bottom: 30px;
+        }
+        .google-btn {
+            background: white;
+            border: 2px solid #e2e8f0;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 1em;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            width: 100%;
+            transition: all 0.2s;
+        }
+        .google-btn:hover {
+            border-color: #667eea;
+            background: #f7fafc;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            min-height: 100vh;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px 20px;
+            text-align: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .header h1 {
+            font-size: 1.8em;
+            margin-bottom: 5px;
+        }
+        .header p {
+            font-size: 1em;
+            opacity: 0.95;
+        }
+        .progress-header {
+            background: white;
+            padding: 15px 20px;
+            border-bottom: 2px solid #e2e8f0;
+            position: sticky;
+            top: 120px;
+            z-index: 99;
+        }
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e2e8f0;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 10px;
+        }
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.5s ease;
+        }
+        .progress-text {
+            font-size: 0.9em;
+            color: #718096;
+            display: flex;
+            justify-content: space-between;
+        }
+        .autosave-indicator {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            background: #48bb78;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            opacity: 0;
+            transition: opacity 0.3s;
+            z-index: 1000;
+        }
+        .autosave-indicator.show {
+            opacity: 1;
+        }
+        .content {
+            padding: 30px 20px;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        .mission-box {
+            background: #EBF8FF;
+            border-left: 6px solid #3182ce;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .mission-box h2 {
+            color: #2c5282;
+            margin-bottom: 12px;
+            font-size: 1.4em;
+        }
+        .section {
+            margin: 30px 0;
+            padding: 25px;
+            background: #f8f9fa;
+            border-radius: 12px;
+            border-top: 4px solid #667eea;
+        }
+        .section.locked {
+            opacity: 0.6;
+            pointer-events: none;
+            position: relative;
+        }
+        .section.locked::after {
+            content: "🔒 Complete previous section to unlock";
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: #fed7d7;
+            color: #c53030;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: bold;
+        }
+        .section h2 {
+            color: #2d3748;
+            font-size: 1.6em;
+            margin-bottom: 15px;
+        }
+        .question {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 15px 0;
+            border-left: 4px solid #667eea;
+        }
+        .question h3 {
+            color: #4c51bf;
+            margin-bottom: 12px;
+            font-size: 1.1em;
+        }
+        .options {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 12px;
+        }
+        .option {
+            background: #f7fafc;
+            padding: 12px 15px;
+            border-radius: 6px;
+            border: 2px solid #e2e8f0;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+        }
+        .option:hover {
+            border-color: #667eea;
+            background: #edf2f7;
+        }
+        .option.selected {
+            background: #667eea;
+            color: white;
+            border-color: #5a67d8;
+        }
+        .option input[type="radio"] {
+            margin-top: 3px;
+            flex-shrink: 0;
+        }
+        .vocab-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin: 20px 0;
+        }
+        .vocab-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .vocab-card h3 {
+            color: #2d3748;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #667eea;
+        }
+        .form-group {
+            margin: 15px 0;
+        }
+        .form-group label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 5px;
+            color: #4a5568;
+            font-size: 0.9em;
+        }
+        .form-input, .form-textarea {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e2e8f0;
+            border-radius: 6px;
+            font-size: 0.95em;
+            font-family: inherit;
+            transition: border-color 0.2s;
+        }
+        .form-input:focus, .form-textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        .form-textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+        .char-count {
+            text-align: right;
+            font-size: 0.85em;
+            color: #718096;
+            margin-top: 4px;
+        }
+        .btn {
+            background: #667eea;
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 6px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: 600;
+        }
+        .btn:hover {
+            background: #5a67d8;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 8px rgba(102, 126, 234, 0.3);
+        }
+        .btn:disabled {
+            background: #cbd5e0;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .btn-secondary {
+            background: #48bb78;
+        }
+        .btn-secondary:hover {
+            background: #38a169;
+        }
+        .feedback-box {
+            background: #e6fffa;
+            border-left: 4px solid #38b2ac;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 0 6px 6px 0;
+        }
+        .feedback-box.warning {
+            background: #fffaf0;
+            border-left-color: #ed8936;
+        }
+        .scaffold-hint {
+            background: #fef5e7;
+            border-left: 4px solid #f39c12;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 0 6px 6px 0;
+            display: none;
+        }
+        .scaffold-hint.show {
+            display: block;
+        }
+        .claim-example {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 15px 0;
+            border: 2px solid #e2e8f0;
+        }
+        .claim-example h4 {
+            color: #2d3748;
+            margin-bottom: 10px;
+        }
+        .claim-text {
+            background: #f7fafc;
+            padding: 15px;
+            border-radius: 6px;
+            font-style: italic;
+            margin: 10px 0;
+        }
+        .molecule-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        .molecule-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            border: 2px solid #e2e8f0;
+        }
+        .molecule-card .emoji {
+            font-size: 3em;
+            margin-bottom: 10px;
+        }
+        .confidence-scale {
+            display: flex;
+            gap: 10px;
+            margin: 15px 0;
+            flex-wrap: wrap;
+        }
+        .confidence-option {
+            flex: 1;
+            min-width: 80px;
+            text-align: center;
+            padding: 12px;
+            background: #f7fafc;
+            border-radius: 6px;
+            border: 2px solid #e2e8f0;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .confidence-option:hover {
+            border-color: #667eea;
+        }
+        .confidence-option.selected {
+            background: #667eea;
+            color: white;
+            border-color: #5a67d8;
+        }
+        .hidden {
+            display: none !important;
+        }
+        @media (max-width: 768px) {
+            .header h1 { font-size: 1.4em; }
+            .vocab-grid {
+                grid-template-columns: 1fr;
+            }
+            .confidence-scale {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Login Screen -->
+    <div id="loginScreen" class="login-screen">
+        <div class="login-card">
+            <div style="font-size: 60px; margin-bottom: 20px;">🔬</div>
+            <h1>Thursday's Lesson</h1>
+            <p>Molecular Structure Deep Dive</p>
+            <button class="google-btn" id="googleSignIn">
+                <svg width="18" height="18" viewBox="0 0 18 18">
+                    <path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.874 2.684-6.615z"/>
+                    <path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.258c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332C2.438 15.983 5.482 18 9 18z"/>
+                    <path fill="#FBBC05" d="M3.964 10.707c-.18-.54-.282-1.117-.282-1.707 0-.593.102-1.17.282-1.709V4.958H.957C.347 6.173 0 7.548 0 9c0 1.452.348 2.827.957 4.042l3.007-2.335z"/>
+                    <path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0 5.482 0 2.438 2.017.957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z"/>
+                </svg>
+                Sign in with Google
+            </button>
+            <p style="margin-top: 20px; font-size: 0.9em; color: #718096;">
+                Use your school Google account
+            </p>
+        </div>
+    </div>
+
+    <!-- Main App (hidden until logged in) -->
+    <div id="mainApp" class="hidden">
+        <div class="container">
+            <div class="header">
+                <div style="font-size: 40px; margin-bottom: 10px;">🔬</div>
+                <h1>Structure → Property: The Deep Dive</h1>
+                <p>Thursday, October 24 | Grade 7 Science</p>
+            </div>
+
+            <div class="progress-header">
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressBar"></div>
+                </div>
+                <div class="progress-text">
+                    <span id="progressLabel">Starting up...</span>
+                    <span id="studentName"></span>
+                </div>
+            </div>
+
+            <div class="autosave-indicator" id="autosaveIndicator">
+                ✓ Saved
+            </div>
+
+            <div class="content">
+                <div class="mission-box">
+                    <h2>🎯 Today's Real Talk</h2>
+                    <p style="font-size: 1.05em; margin-bottom: 12px;">Monday was A LOT. New words, new ideas, stations moving fast. Some of you crushed it. Some of you got lost. That's on me, not you.</p>
+                    <p style="font-size: 1.05em;"><strong>Today we're slowing down and nailing this ONE idea:</strong> A molecule's structure CAUSES its properties. Not "relates to" or "goes with" — actually CAUSES.</p>
+                </div>
+
+                <!-- Diagnostic -->
+                <div class="section" id="diagnosticSection">
+                    <h2>🔍 Quick Check: Where Are You?</h2>
+                    <p style="margin-bottom: 15px;">Answer honestly. No judgment. This helps me help you.</p>
+                    
+                    <div class="question">
+                        <h3>Question 1: What's a molecule?</h3>
+                        <div class="options">
+                            <label class="option">
+                                <input type="radio" name="q1" value="a">
+                                <span>A) Atoms mixed together (like salt in water)</span>
+                            </label>
+                            <label class="option">
+                                <input type="radio" name="q1" value="b">
+                                <span>B) Atoms bonded together in a specific arrangement</span>
+                            </label>
+                            <label class="option">
+                                <input type="radio" name="q1" value="c">
+                                <span>C) The smallest part of an element</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="question">
+                        <h3>Question 2: What's a "property"?</h3>
+                        <div class="options">
+                            <label class="option">
+                                <input type="radio" name="q2" value="a">
+                                <span>A) How something looks</span>
+                            </label>
+                            <label class="option">
+                                <input type="radio" name="q2" value="b">
+                                <span>B) What something is made of</span>
+                            </label>
+                            <label class="option">
+                                <input type="radio" name="q2" value="c">
+                                <span>C) How something behaves or what it can do</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="question">
+                        <h3>Question 3: Why does water dissolve salt but oil doesn't?</h3>
+                        <div class="options">
+                            <label class="option">
+                                <input type="radio" name="q3" value="a">
+                                <span>A) Water is a liquid, oil is thicker</span>
+                            </label>
+                            <label class="option">
+                                <input type="radio" name="q3" value="b">
+                                <span>B) Water's bent shape makes it polar, so it attracts salt ions</span>
+                            </label>
+                            <label class="option">
+                                <input type="radio" name="q3" value="c">
+                                <span>C) Not sure / need more info</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <button class="btn" id="submitDiagnostic">Submit & Get My Path</button>
+                    <div id="diagnosticFeedback" class="feedback-box hidden"></div>
+                </div>
+
+                <!-- Activity 1: Vocabulary -->
+                <div class="section locked" id="activity1Section">
+                    <h2>📚 Activity 1: Lock Down the Vocab</h2>
+                    <p style="margin-bottom: 15px;">You can't explain what you can't define. Let's fix that.</p>
+                    
+                    <div class="scaffold-hint" id="vocabScaffold">
+                        <strong>💡 Need help?</strong> Think about Monday:
+                        <ul style="margin: 10px 0 0 20px;">
+                            <li><strong>Molecule:</strong> Like LEGO pieces stuck together in a pattern</li>
+                            <li><strong>Structure:</strong> The shape/arrangement (bent, straight, etc.)</li>
+                            <li><strong>Property:</strong> What it DOES (dissolves things, burns, etc.)</li>
+                            <li><strong>Bond:</strong> The connection between atoms (like holding hands)</li>
+                        </ul>
+                    </div>
+
+                    <div class="vocab-grid">
+                        <div class="vocab-card">
+                            <h3>Molecule</h3>
+                            <div class="form-group">
+                                <label>Definition (in your words):</label>
+                                <textarea class="form-textarea vocab-input" id="vocab_molecule_def" data-term="molecule" data-field="definition"></textarea>
+                                <div class="char-count"><span id="count_molecule_def">0</span> characters</div>
+                            </div>
+                            <div class="form-group">
+                                <label>Example:</label>
+                                <input type="text" class="form-input vocab-input" id="vocab_molecule_ex" data-term="molecule" data-field="example">
+                            </div>
+                            <div class="form-group">
+                                <label>Non-example:</label>
+                                <input type="text" class="form-input vocab-input" id="vocab_molecule_nonex" data-term="molecule" data-field="non_example">
+                            </div>
+                        </div>
+
+                        <div class="vocab-card">
+                            <h3>Structure</h3>
+                            <div class="form-group">
+                                <label>Definition (in your words):</label>
+                                <textarea class="form-textarea vocab-input" id="vocab_structure_def" data-term="structure" data-field="definition"></textarea>
+                                <div class="char-count"><span id="count_structure_def">0</span> characters</div>
+                            </div>
+                            <div class="form-group">
+                                <label>Example:</label>
+                                <input type="text" class="form-input vocab-input" id="vocab_structure_ex" data-term="structure" data-field="example">
+                            </div>
+                            <div class="form-group">
+                                <label>Draw it (describe):</label>
+                                <input type="text" class="form-input vocab-input" id="vocab_structure_draw" data-term="structure" data-field="additional_field">
+                            </div>
+                        </div>
+
+                        <div class="vocab-card">
+                            <h3>Property</h3>
+                            <div class="form-group">
+                                <label>Definition (in your words):</label>
+                                <textarea class="form-textarea vocab-input" id="vocab_property_def" data-term="property" data-field="definition"></textarea>
+                                <div class="char-count"><span id="count_property_def">0</span> characters</div>
+                            </div>
+                            <div class="form-group">
+                                <label>Example:</label>
+                                <input type="text" class="form-input vocab-input" id="vocab_property_ex" data-term="property" data-field="example">
+                            </div>
+                            <div class="form-group">
+                                <label>Why it matters:</label>
+                                <input type="text" class="form-input vocab-input" id="vocab_property_why" data-term="property" data-field="additional_field">
+                            </div>
+                        </div>
+
+                        <div class="vocab-card">
+                            <h3>Bond</h3>
+                            <div class="form-group">
+                                <label>Definition (in your words):</label>
+                                <textarea class="form-textarea vocab-input" id="vocab_bond_def" data-term="bond" data-field="definition"></textarea>
+                                <div class="char-count"><span id="count_bond_def">0</span> characters</div>
+                            </div>
+                            <div class="form-group">
+                                <label>Example:</label>
+                                <input type="text" class="form-input vocab-input" id="vocab_bond_ex" data-term="bond" data-field="example">
+                            </div>
+                            <div class="form-group">
+                                <label>What bonds do:</label>
+                                <input type="text" class="form-input vocab-input" id="vocab_bond_do" data-term="bond" data-field="additional_field">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="feedback-box warning" id="vocabCompletionFeedback" style="display:none;">
+                        <strong>⚠️ Keep going!</strong> Fill in more fields to show you understand these terms.
+                    </div>
+
+                    <button class="btn" id="completeActivity1">Continue to Claims →</button>
+                </div>
+
+                <!-- Activity 2: Claims -->
+                <div class="section locked" id="activity2Section">
+                    <h2>🔧 Activity 2: Upgrade Monday's Claims</h2>
+                    <p style="margin-bottom: 15px;">Real sentences from Monday. Let's make them better.</p>
+
+                    <div class="scaffold-hint" id="claimScaffold">
+                        <strong>💡 Sentence frame if you need it:</strong><br>
+                        "[Molecule]'s [structure] creates/causes [feature], which allows it to [property] because [mechanism]."
+                    </div>
+
+                    <div class="claim-example">
+                        <h4>Claim #1 (Needs Work)</h4>
+                        <div class="claim-text">"Because molecule has structure, it can property."</div>
+                        <p style="color: #c53030; margin: 10px 0;"><strong>Missing:</strong> Which molecule? What structure? Which property? HOW?</p>
+                        <div class="form-group">
+                            <label>Your improved version:</label>
+                            <textarea class="form-textarea claim-input" id="claim1" data-claim="1"></textarea>
+                            <div class="char-count"><span id="count_claim1">0</span> / 50 minimum</div>
+                        </div>
+                    </div>
+
+                    <div class="claim-example">
+                        <h4>Claim #2 (Getting There)</h4>
+                        <div class="claim-text">"Because H₂O has a positive and negative bond, it can move well with other molecules."</div>
+                        <p style="color: #38a169; margin: 10px 0;"><strong>Good:</strong> Names molecule, mentions structure</p>
+                        <p style="color: #c53030; margin: 10px 0;"><strong>Needs work:</strong> "Move well" isn't specific. "Positive and negative bond" → should be polarity</p>
+                        <div class="form-group">
+                            <label>Your improved version:</label>
+                            <textarea class="form-textarea claim-input" id="claim2" data-claim="2"></textarea>
+                            <div class="char-count"><span id="count_claim2">0</span> / 50 minimum</div>
+                        </div>
+                    </div>
+
+                    <div class="claim-example">
+                        <h4>Claim #3 (Now You Try)</h4>
+                        <p style="margin: 10px 0;">Pick CO₂, CH₄, or NH₃ and write a STRONG claim like the good examples above.</p>
+                        <div class="form-group">
+                            <label>Your original claim:</label>
+                            <textarea class="form-textarea claim-input" id="claim3" data-claim="3"></textarea>
+                            <div class="char-count"><span id="count_claim3">0</span> / 50 minimum</div>
+                        </div>
+                    </div>
+
+                    <button class="btn" id="completeActivity2">Continue to Molecules →</button>
+                </div>
+
+                <!-- Activity 3: Molecules -->
+                <div class="section locked" id="activity3Section">
+                    <h2>🧪 Activity 3: Four Molecules, Four Stories</h2>
+                    <p style="margin-bottom: 15px;">Explain structure→property for each challenge.</p>
+
+                    <div class="molecule-grid">
+                        <div class="molecule-card">
+                            <div class="emoji">💧</div>
+                            <h4>H₂O</h4>
+                            <p style="font-size: 0.85em; color: #718096;">Bent, polar</p>
+                        </div>
+                        <div class="molecule-card">
+                            <div class="emoji">💨</div>
+                            <h4>CO₂</h4>
+                            <p style="font-size: 0.85em; color: #718096;">Linear, nonpolar</p>
+                        </div>
+                        <div class="molecule-card">
+                            <div class="emoji">🔥</div>
+                            <h4>CH₄</h4>
+                            <p style="font-size: 0.85em; color: #718096;">Tetrahedral, nonpolar</p>
+                        </div>
+                        <div class="molecule-card">
+                            <div class="emoji">🧴</div>
+                            <h4>NH₃</h4>
+                            <p style="font-size: 0.85em; color: #718096;">Trigonal pyramidal, polar</p>
+                        </div>
+                    </div>
+
+                    <div class="scaffold-hint" id="moleculeScaffold">
+                        <strong>💡 Structure hints:</strong><br>
+                        • Polar molecules (H₂O, NH₃) have uneven charge → dissolve in water<br>
+                        • Nonpolar molecules (CO₂, CH₄) have even charge → don't dissolve<br>
+                        • Linear shape (CO₂) can cancel out polarity<br>
+                        • Burning requires bonds that can break and reform with oxygen
+                    </div>
+
+                    <div class="claim-example">
+                        <h4>Challenge 1: Dissolving Test</h4>
+                        <p>Which molecules dissolve in water? Why?</p>
+                        <div class="form-group">
+                            <textarea class="form-textarea molecule-input" id="dissolve_answer" data-challenge="dissolve"></textarea>
+                            <div class="char-count"><span id="count_dissolve">0</span> characters</div>
+                        </div>
+                    </div>
+
+                    <div class="claim-example">
+                        <h4>Challenge 2: Gas vs Liquid</h4>
+                        <p>Why is H₂O liquid but CO₂ is gas at room temperature?</p>
+                        <div class="form-group">
+                            <textarea class="form-textarea molecule-input" id="state_answer" data-challenge="state"></textarea>
+                            <div class="char-count"><span id="count_state">0</span> characters</div>
+                        </div>
+                    </div>
+
+                    <div class="claim-example">
+                        <h4>Challenge 3: The Burning Question</h4>
+                        <p>CH₄ burns but H₂O doesn't. Both have hydrogen. What's different?</p>
+                        <div class="form-group">
+                            <textarea class="form-textarea molecule-input" id="burn_answer" data-challenge="burn"></textarea>
+                            <div class="char-count"><span id="count_burn">0</span> characters</div>
+                        </div>
+                    </div>
+
+                    <button class="btn" id="completeActivity3">Continue to Exit Ticket →</button>
+                </div>
+
+                <!-- Exit Ticket -->
+                <div class="section locked" id="exitSection">
+                    <h2>🎯 Exit Synthesis: Show Me You Got It</h2>
+                    <p style="margin-bottom: 15px;">Pick ONE molecule. Prove you understand structure→property.</p>
+
+                    <div style="background: white; padding: 20px; border-radius: 8px;">
+                        <div class="form-group">
+                            <label>I choose to explain:</label>
+                            <select id="exitMolecule" class="form-input">
+                                <option value="">-- Pick a molecule --</option>
+                                <option value="H2O">H₂O (Water)</option>
+                                <option value="CO2">CO₂ (Carbon Dioxide)</option>
+                                <option value="CH4">CH₄ (Methane)</option>
+                                <option value="NH3">NH₃ (Ammonia)</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Complete this explanation:</label>
+                            <textarea class="form-textarea" id="exitExplanation" placeholder="[Molecule]'s [structure] causes it to [property] because..."></textarea>
+                            <div class="char-count"><span id="count_exit">0</span> / 80 minimum</div>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Rate yourself: Could you explain a NEW molecule tomorrow?</label>
+                            <div class="confidence-scale">
+                                <label class="confidence-option" data-value="1">
+                                    <input type="radio" name="confidence" value="1" style="display:none;">
+                                    <div><strong>1</strong><br><span style="font-size:0.85em;">Not yet</span></div>
+                                </label>
+                                <label class="confidence-option" data-value="2">
+                                    <input type="radio" name="confidence" value="2" style="display:none;">
+                                    <div><strong>2</strong><br><span style="font-size:0.85em;">Maybe</span></div>
+                                </label>
+                                <label class="confidence-option" data-value="3">
+                                    <input type="radio" name="confidence" value="3" style="display:none;">
+                                    <div><strong>3</strong><br><span style="font-size:0.85em;">Probably</span></div>
+                                </label>
+                                <label class="confidence-option" data-value="4">
+                                    <input type="radio" name="confidence" value="4" style="display:none;">
+                                    <div><strong>4</strong><br><span style="font-size:0.85em;">Yes</span></div>
+                                </label>
+                                <label class="confidence-option" data-value="5">
+                                    <input type="radio" name="confidence" value="5" style="display:none;">
+                                    <div><strong>5</strong><br><span style="font-size:0.85em;">Definitely</span></div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label>What's still confusing? (Optional but helpful)</label>
+                            <textarea class="form-textarea" id="exitConfusion" placeholder="Anything still unclear?"></textarea>
+                        </div>
+
+                        <button class="btn btn-secondary" id="submitExit" style="font-size:1.1em; padding:15px 40px;">Submit Final Work</button>
+                    </div>
+
+                    <div id="exitFeedback" class="feedback-box hidden"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize Supabase
+        const SUPABASE_URL = 'https://wjkjmfixwhsnjpnbokzl.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Indqa2ptZml4d2hzbmpwbmJva3psIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjExNzY1MzUsImV4cCI6MjA3Njc1MjUzNX0.7J5aNlkCr_6onZ5bClbOfgXc7L_-x_jFeS2rBSqDvwI';
+        
+        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        
+        // App state
+        let currentUser = null;
+        let currentSession = null;
+        let studentPath = 'standard';
+        let autosaveTimer = null;
+        
+        // Initialize app
+        async function init() {
+            // Check for existing session
+            const { data: { session } } = await supabase.auth.getSession();
+            if (session) {
+                await handleUserLogin(session.user);
+            }
+            
+            // Setup auth listener
+            supabase.auth.onAuthStateChange((event, session) => {
+                if (event === 'SIGNED_IN') {
+                    handleUserLogin(session.user);
+                } else if (event === 'SIGNED_OUT') {
+                    showLoginScreen();
+                }
+            });
+            
+            setupEventListeners();
+        }
+        
+        function showLoginScreen() {
+            document.getElementById('loginScreen').classList.remove('hidden');
+            document.getElementById('mainApp').classList.add('hidden');
+        }
+        
+        async function handleUserLogin(user) {
+            currentUser = user;
+            document.getElementById('loginScreen').classList.add('hidden');
+            document.getElementById('mainApp').classList.remove('hidden');
+            document.getElementById('studentName').textContent = user.email;
+            
+            // Try to restore from localStorage first (offline resilience)
+            const cached = localStorage.getItem('thursday_session_cache');
+            if (cached) {
+                const cacheData = JSON.parse(cached);
+                if (cacheData.user_id === user.id) {
+                    console.log('Restored from offline cache');
+                    // Restore form values
+                    restoreFormData(cacheData.formData);
+                }
+            }
+            
+            // Create or load student session
+            await initializeSession();
+            
+            // Load any existing progress
+            await loadProgress();
+        }
+        
+        async function initializeSession() {
+            // Get or create student record
+            let { data: student, error } = await supabase
+                .from('students')
+                .select('*')
+                .eq('email', currentUser.email)
+                .single();
+            
+            if (error) {
+                // Create student record
+                const { data: newStudent } = await supabase
+                    .from('students')
+                    .insert([{
+                        email: currentUser.email,
+                        display_name: currentUser.user_metadata.full_name,
+                        google_id: currentUser.id
+                    }])
+                    .select()
+                    .single();
+                student = newStudent;
+            }
+            
+            // Create or get today's session
+            let { data: sessions } = await supabase
+                .from('student_sessions')
+                .select('*')
+                .eq('student_id', student.id)
+                .eq('lesson_id', 'thursday_molecular_structure')
+                .is('completed_at', null)
+                .order('started_at', { ascending: false })
+                .limit(1);
+            
+            if (sessions && sessions.length > 0) {
+                currentSession = sessions[0];
+                // Update last_active
+                await supabase
+                    .from('student_sessions')
+                    .update({ last_active: new Date().toISOString() })
+                    .eq('id', currentSession.id);
+            } else {
+                // Create new session
+                const { data: newSession } = await supabase
+                    .from('student_sessions')
+                    .insert([{
+                        student_id: student.id,
+                        lesson_id: 'thursday_molecular_structure',
+                        class_period: null // Could prompt for this
+                    }])
+                    .select()
+                    .single();
+                currentSession = newSession;
+            }
+        }
+        
+        async function loadProgress() {
+            // Check if diagnostic completed
+            const { data: diagnostic } = await supabase
+                .from('diagnostic_responses')
+                .select('*')
+                .eq('session_id', currentSession.id)
+                .single();
+            
+            if (diagnostic) {
+                studentPath = diagnostic.path_assigned;
+                document.getElementById('diagnosticSection').style.display = 'none';
+                unlockSection('activity1Section');
+                
+                // Show scaffolds if needed
+                if (studentPath === 'scaffold') {
+                    document.querySelectorAll('.scaffold-hint').forEach(el => el.classList.add('show'));
+                }
+                
+                updateProgress(25);
+                
+                // Check activity 1 completion
+                const { data: activity1 } = await supabase
+                    .from('activity_progress')
+                    .select('*')
+                    .eq('session_id', currentSession.id)
+                    .eq('activity_number', 1)
+                    .single();
+                
+                if (activity1 && activity1.completed_at) {
+                    unlockSection('activity2Section');
+                    updateProgress(50);
+                    
+                    // Check activity 2
+                    const { data: activity2 } = await supabase
+                        .from('activity_progress')
+                        .select('*')
+                        .eq('session_id', currentSession.id)
+                        .eq('activity_number', 2)
+                        .single();
+                    
+                    if (activity2 && activity2.completed_at) {
+                        unlockSection('activity3Section');
+                        updateProgress(75);
+                        
+                        // Check activity 3
+                        const { data: activity3 } = await supabase
+                            .from('activity_progress')
+                            .select('*')
+                            .eq('session_id', currentSession.id)
+                            .eq('activity_number', 3)
+                            .single();
+                        
+                        if (activity3 && activity3.completed_at) {
+                            unlockSection('exitSection');
+                            updateProgress(90);
+                        }
+                    }
+                }
+            }
+        }
+        
+        function setupEventListeners() {
+            // Google Sign In
+            document.getElementById('googleSignIn').addEventListener('click', async () => {
+                await supabase.auth.signInWithOAuth({
+                    provider: 'google',
+                    options: {
+                        redirectTo: window.location.origin
+                    }
+                });
+            });
+            
+            // Option selection
+            document.querySelectorAll('.option').forEach(opt => {
+                opt.addEventListener('click', function() {
+                    const radio = this.querySelector('input[type="radio"]');
+                    radio.checked = true;
+                    this.parentElement.querySelectorAll('.option').forEach(o => o.classList.remove('selected'));
+                    this.classList.add('selected');
+                });
+            });
+            
+            // Confidence scale
+            document.querySelectorAll('.confidence-option').forEach(opt => {
+                opt.addEventListener('click', function() {
+                    const radio = this.querySelector('input[type="radio"]');
+                    radio.checked = true;
+                    document.querySelectorAll('.confidence-option').forEach(o => o.classList.remove('selected'));
+                    this.classList.add('selected');
+                });
+            });
+            
+            // Diagnostic submission
+            document.getElementById('submitDiagnostic').addEventListener('click', submitDiagnostic);
+            
+            // Activity completions
+            document.getElementById('completeActivity1').addEventListener('click', completeActivity1);
+            document.getElementById('completeActivity2').addEventListener('click', completeActivity2);
+            document.getElementById('completeActivity3').addEventListener('click', completeActivity3);
+            document.getElementById('submitExit').addEventListener('click', submitExitTicket);
+            
+            // Autosave setup
+            document.querySelectorAll('.vocab-input, .claim-input, .molecule-input').forEach(input => {
+                input.addEventListener('input', scheduleAutosave);
+            });
+            
+            // Character counters
+            document.querySelectorAll('textarea').forEach(textarea => {
+                textarea.addEventListener('input', updateCharCount);
+            });
+            
+            // Heartbeat to update last_active
+            setInterval(updateLastActive, 30000); // Every 30 seconds
+        }
+        
+        function updateCharCount(e) {
+            const textarea = e.target;
+            const countId = 'count_' + textarea.id;
+            const counter = document.getElementById(countId);
+            if (counter) {
+                counter.textContent = textarea.value.length;
+            }
+        }
+        
+        function scheduleAutosave() {
+            clearTimeout(autosaveTimer);
+            autosaveTimer = setTimeout(autosave, 2000); // Save 2 seconds after typing stops
+        }
+        
+        async function autosave() {
+            const indicator = document.getElementById('autosaveIndicator');
+            indicator.textContent = '💾 Saving...';
+            indicator.classList.add('show');
+            
+            // Collect all form data
+            const formData = {
+                vocab: {},
+                claims: {},
+                molecules: {}
+            };
+            
+            // Save vocab responses
+            const vocabInputs = document.querySelectorAll('.vocab-input');
+            for (const input of vocabInputs) {
+                if (input.value.trim()) {
+                    const term = input.dataset.term;
+                    const field = input.dataset.field;
+                    
+                    if (!formData.vocab[term]) formData.vocab[term] = {};
+                    formData.vocab[term][field] = input.value;
+                    
+                    try {
+                        await supabase
+                            .from('vocab_responses')
+                            .upsert({
+                                session_id: currentSession.id,
+                                student_id: (await getCurrentStudent()).id,
+                                term: term,
+                                [field]: input.value,
+                                word_count: input.value.split(/\s+/).length,
+                                uses_academic_language: /molecule|structure|property|bond|atom/i.test(input.value)
+                            }, {
+                                onConflict: 'session_id,term',
+                                ignoreDuplicates: false
+                            });
+                    } catch (error) {
+                        console.error('Vocab save failed, storing offline:', error);
+                    }
+                }
+            }
+            
+            // Save claim responses + detect misconceptions
+            const claimInputs = document.querySelectorAll('.claim-input');
+            for (const input of claimInputs) {
+                if (input.value.trim()) {
+                    const claimNum = parseInt(input.dataset.claim);
+                    const text = input.value;
+                    formData.claims[claimNum] = text;
+                    
+                    const hasStructure = /structure|shape|bent|linear|tetrahedral/i.test(text);
+                    const hasProperty = /property|dissolve|burn|liquid|gas|solid/i.test(text);
+                    const hasCausation = /because|therefore|since|thus|causes|enables/i.test(text);
+                    const hasMechanism = /allows|attracts|repels|bonds|polarity/i.test(text);
+                    
+                    try {
+                        await supabase
+                            .from('claim_responses')
+                            .upsert({
+                                session_id: currentSession.id,
+                                student_id: (await getCurrentStudent()).id,
+                                claim_number: claimNum,
+                                student_claim: text,
+                                char_count: text.length,
+                                includes_structure: hasStructure,
+                                includes_property: hasProperty,
+                                includes_causation: hasCausation,
+                                includes_mechanism: hasMechanism,
+                                quality_score: [hasStructure, hasProperty, hasCausation, hasMechanism].filter(Boolean).length
+                            }, {
+                                onConflict: 'session_id,claim_number',
+                                ignoreDuplicates: false
+                            });
+                        
+                        // DETECT MISCONCEPTIONS
+                        if (text.toLowerCase().includes('mix') && !text.toLowerCase().includes('bond')) {
+                            await supabase.from('detected_misconceptions').insert({
+                                session_id: currentSession.id,
+                                student_id: (await getCurrentStudent()).id,
+                                activity_number: 2,
+                                misconception_type: 'molecule_as_mixture',
+                                evidence_text: text.substring(0, 100),
+                                severity: 'high'
+                            });
+                        }
+                        
+                        if (!hasCausation && text.length > 30) {
+                            await supabase.from('detected_misconceptions').insert({
+                                session_id: currentSession.id,
+                                student_id: (await getCurrentStudent()).id,
+                                activity_number: 2,
+                                misconception_type: 'no_causal_language',
+                                evidence_text: text.substring(0, 100),
+                                severity: 'medium'
+                            });
+                        }
+                        
+                        if (!hasStructure && claimNum > 1) {
+                            await supabase.from('detected_misconceptions').insert({
+                                session_id: currentSession.id,
+                                student_id: (await getCurrentStudent()).id,
+                                activity_number: 2,
+                                misconception_type: 'missing_structure_reference',
+                                evidence_text: text.substring(0, 100),
+                                severity: 'medium'
+                            });
+                        }
+                        
+                    } catch (error) {
+                        console.error('Claim save failed, storing offline:', error);
+                    }
+                }
+            }
+            
+            // Save molecule responses + detect misconceptions
+            const moleculeInputs = document.querySelectorAll('.molecule-input');
+            for (const input of moleculeInputs) {
+                if (input.value.trim()) {
+                    const challenge = input.dataset.challenge;
+                    const text = input.value;
+                    formData.molecules[challenge] = text;
+                    
+                    const mentionsPolarity = /polar|nonpolar|charge/i.test(text);
+                    const mentionsStructure = /structure|shape|bent|linear/i.test(text);
+                    const mentionsBonds = /bond|attract|connection/i.test(text);
+                    
+                    try {
+                        await supabase
+                            .from('molecule_responses')
+                            .upsert({
+                                session_id: currentSession.id,
+                                student_id: (await getCurrentStudent()).id,
+                                challenge_type: challenge,
+                                response_text: text,
+                                mentions_polarity: mentionsPolarity,
+                                mentions_structure: mentionsStructure,
+                                mentions_bonds: mentionsBonds,
+                                quality_score: [mentionsPolarity, mentionsStructure, mentionsBonds].filter(Boolean).length
+                            }, {
+                                onConflict: 'session_id,challenge_type',
+                                ignoreDuplicates: false
+                            });
+                        
+                        // DETECT MISCONCEPTIONS
+                        if (challenge === 'dissolve' && !mentionsPolarity) {
+                            await supabase.from('detected_misconceptions').insert({
+                                session_id: currentSession.id,
+                                student_id: (await getCurrentStudent()).id,
+                                activity_number: 3,
+                                misconception_type: 'missing_polarity_concept',
+                                evidence_text: text.substring(0, 100),
+                                severity: 'high'
+                            });
+                        }
+                        
+                    } catch (error) {
+                        console.error('Molecule save failed, storing offline:', error);
+                    }
+                }
+            }
+            
+            // SAVE TO LOCALSTORAGE (offline fallback)
+            const cacheData = {
+                user_id: currentUser.id,
+                session_id: currentSession.id,
+                formData: formData,
+                timestamp: new Date().toISOString()
+            };
+            localStorage.setItem('thursday_session_cache', JSON.stringify(cacheData));
+            
+            indicator.textContent = '✓ Saved';
+            setTimeout(() => indicator.classList.remove('show'), 2000);
+        }
+        
+        async function getCurrentStudent() {
+            const { data } = await supabase
+                .from('students')
+                .select('id')
+                .eq('google_id', currentUser.id)
+                .single();
+            return data;
+        }
+        
+        function restoreFormData(formData) {
+            // Restore vocab
+            Object.entries(formData.vocab || {}).forEach(([term, fields]) => {
+                Object.entries(fields).forEach(([field, value]) => {
+                    const input = document.querySelector(`[data-term="${term}"][data-field="${field}"]`);
+                    if (input) input.value = value;
+                });
+            });
+            
+            // Restore claims
+            Object.entries(formData.claims || {}).forEach(([claimNum, text]) => {
+                const input = document.getElementById(`claim${claimNum}`);
+                if (input) input.value = text;
+            });
+            
+            // Restore molecules
+            Object.entries(formData.molecules || {}).forEach(([challenge, text]) => {
+                const input = document.getElementById(`${challenge}_answer`);
+                if (input) input.value = text;
+            });
+        }
+        
+        async function updateLastActive() {
+            if (currentSession) {
+                await supabase
+                    .from('student_sessions')
+                    .update({ last_active: new Date().toISOString() })
+                    .eq('id', currentSession.id);
+            }
+        }
+        
+        async function submitDiagnostic() {
+            const q1 = document.querySelector('input[name="q1"]:checked');
+            const q2 = document.querySelector('input[name="q2"]:checked');
+            const q3 = document.querySelector('input[name="q3"]:checked');
+            
+            if (!q1 || !q2 || !q3) {
+                alert('Please answer all 3 questions');
+                return;
+            }
+            
+            // Score (correct: b, c, b)
+            let score = 0;
+            if (q1.value === 'b') score++;
+            if (q2.value === 'c') score++;
+            if (q3.value === 'b') score++;
+            
+            studentPath = score >= 2 ? 'standard' : 'scaffold';
+            
+            // Save to database
+            await supabase
+                .from('diagnostic_responses')
+                .insert([{
+                    session_id: currentSession.id,
+                    student_id: currentUser.id,
+                    q1_answer: q1.value,
+                    q2_answer: q2.value,
+                    q3_answer: q3.value,
+                    score: score,
+                    path_assigned: studentPath
+                }]);
+            
+            // Show feedback
+            const feedback = document.getElementById('diagnosticFeedback');
+            feedback.classList.remove('hidden');
+            
+            if (studentPath === 'scaffold') {
+                feedback.innerHTML = `<strong>Your path: Extra Support Mode</strong><br>
+                    You got ${score}/3. That's okay! I'm giving you extra hints today. Let's build this together. 💪`;
+                document.querySelectorAll('.scaffold-hint').forEach(el => el.classList.add('show'));
+            } else {
+                feedback.innerHTML = `<strong>Your path: Standard Mode</strong><br>
+                    You got ${score}/3 - solid foundation! Challenge yourself today! 🚀`;
+            }
+            
+            setTimeout(() => {
+                document.getElementById('diagnosticSection').style.display = 'none';
+                unlockSection('activity1Section');
+                updateProgress(25);
+                
+                // Track activity start
+                supabase.from('activity_progress').insert([{
+                    session_id: currentSession.id,
+                    student_id: currentUser.id,
+                    activity_number: 1
+                }]);
+            }, 2000);
+        }
+        
+        async function completeActivity1() {
+            // Check competency: at least 8 fields filled with 20+ chars each
+            const inputs = document.querySelectorAll('.vocab-input');
+            let filledCount = 0;
+            let qualityCount = 0;
+            
+            inputs.forEach(input => {
+                if (input.value.trim()) {
+                    filledCount++;
+                    if (input.value.trim().length >= 20) qualityCount++;
+                }
+            });
+            
+            if (filledCount < 8) {
+                document.getElementById('vocabCompletionFeedback').style.display = 'block';
+                return;
+            }
+            
+            // Mark activity complete
+            await supabase
+                .from('activity_progress')
+                .update({
+                    completed_at: new Date().toISOString(),
+                    competency_demonstrated: qualityCount >= 8
+                })
+                .eq('session_id', currentSession.id)
+                .eq('activity_number', 1);
+            
+            document.getElementById('activity1Section').style.display = 'none';
+            unlockSection('activity2Section');
+            updateProgress(50);
+            
+            // Start activity 2
+            await supabase.from('activity_progress').insert([{
+                session_id: currentSession.id,
+                student_id: currentUser.id,
+                activity_number: 2
+            }]);
+        }
+        
+        async function completeActivity2() {
+            // Check all 3 claims filled with 50+ chars
+            const claim1 = document.getElementById('claim1').value.trim();
+            const claim2 = document.getElementById('claim2').value.trim();
+            const claim3 = document.getElementById('claim3').value.trim();
+            
+            if (!claim1 || !claim2 || !claim3) {
+                alert('Please complete all 3 claim rewrites');
+                return;
+            }
+            
+            if (claim1.length < 50 || claim2.length < 50 || claim3.length < 50) {
+                alert('Each claim needs at least 50 characters. Add more detail!');
+                return;
+            }
+            
+            // Check competency: uses causal language + specific terms
+            const hasCausation = /because|therefore|since|thus|causes|enables/i.test(claim1 + claim2 + claim3);
+            const hasStructure = /structure|shape|bent|linear|tetrahedral|polar/i.test(claim1 + claim2 + claim3);
+            const competent = hasCausation && hasStructure;
+            
+            await supabase
+                .from('activity_progress')
+                .update({
+                    completed_at: new Date().toISOString(),
+                    competency_demonstrated: competent
+                })
+                .eq('session_id', currentSession.id)
+                .eq('activity_number', 2);
+            
+            document.getElementById('activity2Section').style.display = 'none';
+            unlockSection('activity3Section');
+            updateProgress(75);
+            
+            await supabase.from('activity_progress').insert([{
+                session_id: currentSession.id,
+                student_id: currentUser.id,
+                activity_number: 3
+            }]);
+        }
+        
+        async function completeActivity3() {
+            // Check all 3 challenges answered
+            const dissolve = document.getElementById('dissolve_answer').value.trim();
+            const state = document.getElementById('state_answer').value.trim();
+            const burn = document.getElementById('burn_answer').value.trim();
+            
+            if (!dissolve || !state || !burn) {
+                alert('Please answer all 3 challenges');
+                return;
+            }
+            
+            if (dissolve.length < 40 || state.length < 40 || burn.length < 40) {
+                alert('Each answer needs more detail. Explain HOW the structure causes the property.');
+                return;
+            }
+            
+            await supabase
+                .from('activity_progress')
+                .update({
+                    completed_at: new Date().toISOString(),
+                    competency_demonstrated: true
+                })
+                .eq('session_id', currentSession.id)
+                .eq('activity_number', 3);
+            
+            document.getElementById('activity3Section').style.display = 'none';
+            unlockSection('exitSection');
+            updateProgress(90);
+        }
+        
+        async function submitExitTicket() {
+            const molecule = document.getElementById('exitMolecule').value;
+            const explanation = document.getElementById('exitExplanation').value.trim();
+            const confidence = document.querySelector('input[name="confidence"]:checked');
+            const confusion = document.getElementById('exitConfusion').value.trim();
+            
+            if (!molecule || !explanation || !confidence) {
+                alert('Please complete the molecule choice, explanation, and confidence rating');
+                return;
+            }
+            
+            if (explanation.length < 80) {
+                alert('Your explanation needs more detail (at least 80 characters)');
+                return;
+            }
+            
+            // Quality scoring
+            const hasStructure = /structure|shape|bent|linear|tetrahedral|polar|nonpolar/i.test(explanation);
+            const hasProperty = /dissolve|burn|liquid|gas|solid|property|behav/i.test(explanation);
+            const hasCausation = /because|therefore|since|causes|enables|allows/i.test(explanation);
+            const hasMechanism = /attract|repel|bond|charge|polar/i.test(explanation);
+            
+            let qualityScore = 0;
+            if (hasStructure) qualityScore++;
+            if (hasProperty) qualityScore++;
+            if (hasCausation) qualityScore++;
+            if (hasMechanism) qualityScore++;
+            
+            // Save exit ticket
+            await supabase
+                .from('exit_responses')
+                .insert([{
+                    session_id: currentSession.id,
+                    student_id: currentUser.id,
+                    chosen_molecule: molecule,
+                    explanation: explanation,
+                    confidence_rating: parseInt(confidence.value),
+                    confusion_notes: confusion,
+                    explanation_quality_score: qualityScore
+                }]);
+            
+            // Mark session complete
+            await supabase
+                .from('student_sessions')
+                .update({ completed_at: new Date().toISOString() })
+                .eq('id', currentSession.id);
+            
+            // Show success
+            const feedback = document.getElementById('exitFeedback');
+            feedback.innerHTML = `
+                <strong>✅ All Done!</strong><br>
+                Excellent work today. You completed everything and your final explanation shows ${qualityScore}/4 key elements.
+                ${qualityScore >= 3 ? 'You really understand this! 🎉' : 'Good progress - keep practicing!'}
+            `;
+            feedback.classList.remove('hidden');
+            
+            document.getElementById('submitExit').disabled = true;
+            document.getElementById('submitExit').textContent = '✓ Submitted';
+            
+            updateProgress(100);
+            
+            // Send email confirmation via Edge Function (you'll set this up)
+            // await supabase.functions.invoke('send-confirmation-email', {
+            //     body: { email: currentUser.email, molecule, confidence: confidence.value }
+            // });
+        }
+        
+        function unlockSection(sectionId) {
+            const section = document.getElementById(sectionId);
+            section.classList.remove('locked');
+            section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        
+        function updateProgress(percent) {
+            document.getElementById('progressBar').style.width = percent + '%';
+            const labels = {
+                0: 'Starting diagnostic...',
+                25: 'Working on vocabulary',
+                50: 'Improving claims',
+                75: 'Analyzing molecules',
+                90: 'Almost done - exit ticket',
+                100: 'Complete! 🎉'
+            };
+            document.getElementById('progressLabel').textContent = labels[percent] || 'In progress...';
+        }
+        
+        // Initialize on load
+        init();
+    </script>
+</body>
+</html>
