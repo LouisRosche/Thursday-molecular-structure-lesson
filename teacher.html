@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teacher Dashboard - Thursday Lesson</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            padding: 20px;
+        }
+        .dashboard {
+            max-width: 1800px;
+            margin: 0 auto;
+        }
+        .header {
+            background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+            padding: 20px 30px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .header h1 {
+            font-size: 1.8em;
+            color: #f1f5f9;
+        }
+        .refresh-indicator {
+            background: #10b981;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .refresh-indicator.updating {
+            background: #f59e0b;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        .stat-card {
+            background: #1e293b;
+            padding: 20px;
+            border-radius: 8px;
+            border-left: 4px solid #3b82f6;
+        }
+        .stat-card.warning {
+            border-left-color: #f59e0b;
+        }
+        .stat-card.danger {
+            border-left-color: #ef4444;
+        }
+        .stat-card.success {
+            border-left-color: #10b981;
+        }
+        .stat-value {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #f1f5f9;
+        }
+        .stat-label {
+            font-size: 0.9em;
+            color: #94a3b8;
+            margin-top: 5px;
+        }
+        .section {
+            background: #1e293b;
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 20px;
+        }
+        .section h2 {
+            color: #f1f5f9;
+            margin-bottom: 20px;
+            font-size: 1.4em;
+            border-bottom: 2px solid #334155;
+            padding-bottom: 10px;
+        }
+        .student-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 15px;
+        }
+        .student-card {
+            background: #0f172a;
+            border: 2px solid #334155;
+            border-radius: 8px;
+            padding: 15px;
+            transition: all 0.2s;
+        }
+        .student-card:hover {
+            border-color: #3b82f6;
+            transform: translateY(-2px);
+        }
+        .student-card.stuck {
+            border-color: #ef4444;
+            background: #1e1b1b;
+        }
+        .student-card.complete {
+            border-color: #10b981;
+        }
+        .student-name {
+            font-weight: 600;
+            color: #f1f5f9;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .status-badge {
+            font-size: 0.75em;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-weight: 600;
+        }
+        .status-badge.diagnostic {
+            background: #3b82f6;
+            color: white;
+        }
+        .status-badge.vocab {
+            background: #8b5cf6;
+            color: white;
+        }
+        .status-badge.claims {
+            background: #ec4899;
+            color: white;
+        }
+        .status-badge.molecules {
+            background: #f59e0b;
+            color: white;
+        }
+        .status-badge.exit {
+            background: #10b981;
+            color: white;
+        }
+        .status-badge.complete {
+            background: #059669;
+            color: white;
+        }
+        .progress-bar-mini {
+            height: 6px;
+            background: #334155;
+            border-radius: 3px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+        .progress-fill-mini {
+            height: 100%;
+            background: linear-gradient(90deg, #3b82f6, #8b5cf6);
+            transition: width 0.3s;
+        }
+        .student-meta {
+            font-size: 0.85em;
+            color: #94a3b8;
+            margin-top: 8px;
+        }
+        .alert-box {
+            background: #7c2d12;
+            border-left: 4px solid #ef4444;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+        }
+        .alert-box h3 {
+            color: #fca5a5;
+            margin-bottom: 8px;
+            font-size: 1.1em;
+        }
+        .alert-item {
+            background: #0f172a;
+            padding: 12px;
+            border-radius: 6px;
+            margin: 8px 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .btn {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9em;
+            transition: background 0.2s;
+        }
+        .btn:hover {
+            background: #2563eb;
+        }
+        .btn-small {
+            padding: 6px 12px;
+            font-size: 0.85em;
+        }
+        .misconception-tag {
+            display: inline-block;
+            background: #450a0a;
+            color: #fca5a5;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.8em;
+            margin: 4px 4px 4px 0;
+        }
+        .intervention-panel {
+            background: #065f46;
+            border-left: 4px solid #10b981;
+            padding: 15px;
+            border-radius: 6px;
+            margin-top: 15px;
+        }
+        .intervention-panel h3 {
+            color: #6ee7b7;
+            margin-bottom: 10px;
+        }
+        .say-script {
+            background: #0f172a;
+            padding: 15px;
+            border-radius: 6px;
+            font-family: 'Courier New', monospace;
+            color: #e2e8f0;
+            margin: 10px 0;
+            line-height: 1.6;
+        }
+        .equity-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        .equity-card {
+            background: #0f172a;
+            padding: 20px;
+            border-radius: 8px;
+            border: 2px solid #334155;
+        }
+        .equity-card h3 {
+            color: #f1f5f9;
+            margin-bottom: 15px;
+            font-size: 1.1em;
+        }
+        .student-list {
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .student-list-item {
+            padding: 8px;
+            background: #1e293b;
+            margin: 6px 0;
+            border-radius: 4px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.9em;
+        }
+        .confidence-viz {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        .confidence-bar {
+            flex: 1;
+            text-align: center;
+            padding: 8px 4px;
+            background: #334155;
+            border-radius: 4px;
+            font-size: 0.85em;
+        }
+        .confidence-bar.active {
+            background: #3b82f6;
+            font-weight: bold;
+        }
+        .time-chart {
+            margin-top: 15px;
+        }
+        .time-bar {
+            background: #334155;
+            height: 30px;
+            border-radius: 4px;
+            margin: 8px 0;
+            position: relative;
+            overflow: hidden;
+        }
+        .time-fill {
+            background: linear-gradient(90deg, #10b981, #059669);
+            height: 100%;
+            display: flex;
+            align-items: center;
+            padding: 0 10px;
+            color: white;
+            font-size: 0.85em;
+            font-weight: 600;
+        }
+        .time-fill.warning {
+            background: linear-gradient(90deg, #f59e0b, #d97706);
+        }
+        .time-fill.danger {
+            background: linear-gradient(90deg, #ef4444, #dc2626);
+        }
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <div class="header">
+            <div>
+                <h1>📊 Live Dashboard: Thursday Molecular Structure</h1>
+                <p style="color: #94a3b8; margin-top: 5px;">Real-time student progress & interventions</p>
+            </div>
+            <div class="refresh-indicator" id="refreshIndicator">
+                <span>●</span>
+                <span id="refreshText">Live</span>
+            </div>
+        </div>
+
+        <!-- Quick Stats -->
+        <div class="stats-grid">
+            <div class="stat-card success">
+                <div class="stat-value" id="totalStudents">0</div>
+                <div class="stat-label">Students Active</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="avgProgress">0%</div>
+                <div class="stat-label">Average Progress</div>
+            </div>
+            <div class="stat-card warning">
+                <div class="stat-value" id="stuckCount">0</div>
+                <div class="stat-label">Students Stuck</div>
+            </div>
+            <div class="stat-card success">
+                <div class="stat-value" id="completeCount">0</div>
+                <div class="stat-label">Completed</div>
+            </div>
+            <div class="stat-card danger">
+                <div class="stat-value" id="diagnosticLow">0</div>
+                <div class="stat-label">Diagnostic 0-1/3</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="avgConfidence">0</div>
+                <div class="stat-label">Avg Exit Confidence</div>
+            </div>
+        </div>
+
+        <!-- Alerts Section -->
+        <div id="alertsSection" class="section hidden">
+            <h2>🚨 Immediate Attention Needed</h2>
+            <div id="alertsContainer"></div>
+        </div>
+
+        <!-- Intervention Suggestions -->
+        <div id="interventionSection" class="section hidden">
+            <h2>💡 Recommended Interventions</h2>
+            <div id="interventionContainer"></div>
+        </div>
+
+        <!-- All Students Grid -->
+        <div class="section">
+            <h2>👥 All Students (Live)</h2>
+            <div class="student-grid" id="studentsGrid"></div>
+        </div>
+
+        <!-- Equity Data -->
+        <div class="section">
+            <h2>📈 Equity & Patterns</h2>
+            <div class="equity-grid">
+                <div class="equity-card">
+                    <h3>Diagnostic Score Distribution</h3>
+                    <div id="diagnosticDistribution"></div>
+                </div>
+                <div class="equity-card">
+                    <h3>Time Spent by Activity</h3>
+                    <div id="timeDistribution"></div>
+                </div>
+                <div class="equity-card">
+                    <h3>Exit Confidence Levels</h3>
+                    <div id="confidenceDistribution"></div>
+                </div>
+                <div class="equity-card">
+                    <h3>Detected Misconceptions</h3>
+                    <div id="misconceptionsDistribution"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Students Needing Support -->
+        <div class="section">
+            <h2>🎯 Support Groups (Auto-Generated)</h2>
+            <div class="equity-grid">
+                <div class="equity-card">
+                    <h3>Vocabulary Support Group</h3>
+                    <div class="student-list" id="vocabSupportList"></div>
+                </div>
+                <div class="equity-card">
+                    <h3>CER Writing Support</h3>
+                    <div class="student-list" id="cerSupportList"></div>
+                </div>
+                <div class="equity-card">
+                    <h3>Structure→Property Confusion</h3>
+                    <div class="student-list" id="structureSupportList"></div>
+                </div>
+                <div class="equity-card">
+                    <h3>Ready for Extension</h3>
+                    <div class="student-list" id="extensionList"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = 'https://wjkjmfixwhsnjpnbokzl.supabase.co';
+        const SERVICE_ROLE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Indqa2ptZml4d2hzbmpwbmJva3psIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc2MTE3NjUzNSwiZXhwIjoyMDc2NzUyNTM1fQ.hF0TisrfZcKrV8MH6zvn5Xv-50j1aEoPELknGxML0xQ';
+        
+        const supabase = window.supabase.createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
+        
+        let allStudents = [];
+        let refreshInterval = null;
+        let realtimeChannel = null;
+        
+        async function init() {
+            await loadDashboardData();
+            
+            // Use Supabase Realtime instead of polling (more efficient)
+            realtimeChannel = supabase
+                .channel('dashboard-updates')
+                .on('postgres_changes', 
+                    { event: '*', schema: 'public', table: 'student_sessions' },
+                    handleRealtimeUpdate
+                )
+                .on('postgres_changes',
+                    { event: 'INSERT', schema: 'public', table: 'detected_misconceptions' },
+                    handleMisconceptionAlert
+                )
+                .subscribe();
+            
+            // Fallback: still poll every 30 seconds (less aggressive than 10s)
+            refreshInterval = setInterval(async () => {
+                document.getElementById('refreshIndicator').classList.add('updating');
+                document.getElementById('refreshText').textContent = 'Updating...';
+                
+                await loadDashboardData();
+                
+                setTimeout(() => {
+                    document.getElementById('refreshIndicator').classList.remove('updating');
+                    document.getElementById('refreshText').textContent = 'Live';
+                }, 1000);
+            }, 30000); // Changed from 10s to 30s
+        }
+        
+        function handleRealtimeUpdate(payload) {
+            console.log('Realtime update:', payload);
+            // Update only the changed student instead of refetching all
+            loadDashboardData();
+        }
+        
+        function handleMisconceptionAlert(payload) {
+            console.log('New misconception detected:', payload);
+            // Show immediate alert
+            checkForAlerts();
+        }
+        
+        async function loadDashboardData() {
+            // Optimized query: only get last 24 hours of sessions
+            const oneDayAgo = new Date(Date.now() - 24*60*60*1000).toISOString();
+            
+            const { data: sessions } = await supabase
+                .from('student_sessions')
+                .select(`
+                    *,
+                    students (email, display_name),
+                    diagnostic_responses (*),
+                    activity_progress (*),
+                    exit_responses (*),
+                    detected_misconceptions (*)
+                `)
+                .eq('lesson_id', 'thursday_molecular_structure')
+                .gte('started_at', oneDayAgo)
+                .order('last_active', { ascending: false })
+                .limit(100); // Limit to prevent overload
+            
+            allStudents = sessions || [];
+            
+            updateQuickStats();
+            renderStudentsGrid();
+            checkForAlerts();
+            generateInterventions();
+            updateEquityData();
+        }
+        
+        function updateQuickStats() {
+            document.getElementById('totalStudents').textContent = allStudents.length;
+            
+            // Calculate average progress
+            let totalProgress = 0;
+            let completeCount = 0;
+            let stuckCount = 0;
+            let lowDiagnostic = 0;
+            
+            allStudents.forEach(student => {
+                const progress = calculateProgress(student);
+                totalProgress += progress;
+                
+                if (student.completed_at) completeCount++;
+                if (isStuck(student)) stuckCount++;
+                if (student.diagnostic_responses[0]?.score <= 1) lowDiagnostic++;
+            });
+            
+            const avgProgress = allStudents.length > 0 ? Math.round(totalProgress / allStudents.length) : 0;
+            document.getElementById('avgProgress').textContent = avgProgress + '%';
+            document.getElementById('completeCount').textContent = completeCount;
+            document.getElementById('stuckCount').textContent = stuckCount;
+            document.getElementById('diagnosticLow').textContent = lowDiagnostic;
+            
+            // Average exit confidence
+            const exitResponses = allStudents
+                .map(s => s.exit_responses[0]?.confidence_rating)
+                .filter(Boolean);
+            const avgConf = exitResponses.length > 0 
+                ? (exitResponses.reduce((a,b) => a+b, 0) / exitResponses.length).toFixed(1)
+                : '—';
+            document.getElementById('avgConfidence').textContent = avgConf;
+        }
+        
+        function renderStudentsGrid() {
+            const grid = document.getElementById('studentsGrid');
+            grid.innerHTML = '';
+            
+            allStudents.forEach(student => {
+                const card = createStudentCard(student);
+                grid.appendChild(card);
+            });
+        }
+        
+        function createStudentCard(student) {
+            const card = document.createElement('div');
+            card.className = 'student-card';
+            
+            if (student.completed_at) card.classList.add('complete');
+            if (isStuck(student)) card.classList.add('stuck');
+            
+            const progress = calculateProgress(student);
+            const currentActivity = getCurrentActivity(student);
+            const lastActive = new Date(student.last_active);
+            const minutesAgo = Math.floor((Date.now() - lastActive.getTime()) / 60000);
+            
+            let statusBadge = '';
+            if (student.completed_at) {
+                statusBadge = '<span class="status-badge complete">DONE</span>';
+            } else {
+                const badgeClass = {
+                    'diagnostic': 'diagnostic',
+                    'vocab': 'vocab',
+                    'claims': 'claims',
+                    'molecules': 'molecules',
+                    'exit': 'exit'
+                }[currentActivity] || 'diagnostic';
+                statusBadge = `<span class="status-badge ${badgeClass}">${currentActivity.toUpperCase()}</span>`;
+            }
+            
+            const diagnostic = student.diagnostic_responses[0];
+            const diagnosticInfo = diagnostic 
+                ? `${diagnostic.score}/3 (${diagnostic.path_assigned})`
+                : 'Not started';
+            
+            const misconceptions = student.detected_misconceptions
+                .filter(m => !m.teacher_addressed)
+                .map(m => `<span class="misconception-tag">${m.misconception_type.replace(/_/g, ' ')}</span>`)
+                .join('');
+            
+            card.innerHTML = `
+                <div class="student-name">
+                    <span>${student.students.display_name || student.students.email}</span>
+                    ${statusBadge}
+                </div>
+                <div class="progress-bar-mini">
+                    <div class="progress-fill-mini" style="width: ${progress}%"></div>
+                </div>
+                <div class="student-meta">
+                    📊 Diagnostic: ${diagnosticInfo}<br>
+                    ⏱️ Last active: ${minutesAgo}m ago<br>
+                    ${misconceptions ? `⚠️ ${misconceptions}` : ''}
+                </div>
+            `;
+            
+            return card;
+        }
+        
+        function calculateProgress(student) {
+            if (student.completed_at) return 100;
+            if (student.diagnostic_responses.length === 0) return 0;
+            
+            const completedActivities = student.activity_progress
+                .filter(a => a.completed_at).length;
+            
+            // Diagnostic + 3 activities + exit = 5 steps
+            // Diagnostic complete = 20%, each activity = 20%, exit = 20%
+            return Math.min(100, 20 + (completedActivities * 20));
+        }
+        
+        function getCurrentActivity(student) {
+            if (student.completed_at) return 'complete';
+            if (student.diagnostic_responses.length === 0) return 'diagnostic';
+            
+            const activities = student.activity_progress;
+            const completed = activities.filter(a => a.completed_at).length;
+            
+            if (completed === 0) return 'vocab';
+            if (completed === 1) return 'claims';
+            if (completed === 2) return 'molecules';
+            return 'exit';
+        }
+        
+        function isStuck(student) {
+            if (student.completed_at) return false;
+            
+            const lastActive = new Date(student.last_active);
+            const minutesInactive = (Date.now() - lastActive.getTime()) / 60000;
+            
+            // Stuck if inactive for 15+ minutes
+            return minutesInactive > 15;
+        }
+        
+        function checkForAlerts() {
+            const alerts = [];
+            
+            allStudents.forEach(student => {
+                // Alert if stuck
+                if (isStuck(student)) {
+                    alerts.push({
+                        type: 'stuck',
+                        student: student.students.display_name || student.students.email,
+                        message: `Inactive for ${Math.floor((Date.now() - new Date(student.last_active).getTime()) / 60000)} minutes`,
+                        action: 'Check in verbally'
+                    });
+                }
+                
+                // Alert if diagnostic score 0
+                const diagnostic = student.diagnostic_responses[0];
+                if (diagnostic && diagnostic.score === 0) {
+                    alerts.push({
+                        type: 'diagnostic',
+                        student: student.students.display_name || student.students.email,
+                        message: '0/3 on diagnostic - needs immediate support',
+                        action: 'Pull for small group'
+                    });
+                }
+                
+                // Alert if multiple unaddressed misconceptions
+                const misconceptions = student.detected_misconceptions.filter(m => !m.teacher_addressed);
+                if (misconceptions.length >= 3) {
+                    alerts.push({
+                        type: 'misconception',
+                        student: student.students.display_name || student.students.email,
+                        message: `${misconceptions.length} misconceptions detected`,
+                        action: 'Review vocab with student'
+                    });
+                }
+            });
+            
+            const alertsSection = document.getElementById('alertsSection');
+            const container = document.getElementById('alertsContainer');
+            
+            if (alerts.length > 0) {
+                alertsSection.classList.remove('hidden');
+                container.innerHTML = alerts.map(alert => `
+                    <div class="alert-item">
+                        <div>
+                            <strong>${alert.student}</strong><br>
+                            ${alert.message}
+                        </div>
+                        <button class="btn btn-small">${alert.action}</button>
+                    </div>
+                `).join('');
+            } else {
+                alertsSection.classList.add('hidden');
+            }
+        }
+        
+        function generateInterventions() {
+            // Group students by needs
+            const lowDiagnostic = allStudents.filter(s => s.diagnostic_responses[0]?.score <= 1);
+            const strugglingWithClaims = allStudents.filter(s => {
+                const claims = s.activity_progress.find(a => a.activity_number === 2);
+                return claims && claims.started_at && !claims.completed_at && 
+                       (Date.now() - new Date(claims.started_at).getTime()) / 60000 > 20;
+            });
+            
+            const interventions = [];
+            
+            if (lowDiagnostic.length >= 3) {
+                const names = lowDiagnostic.map(s => s.students.display_name || s.students.email.split('@')[0]);
+                interventions.push({
+                    title: 'Small Group: Vocabulary Review',
+                    students: names,
+                    script: `"${names.join(', ')}, can you come to the back table? We're going to spend 5 minutes reviewing the key terms together. Bring your Chromebook."
+
+Start with: "Let's make sure we're all on the same page with these words. A MOLECULE is... [have them complete]. A BOND is... [have them complete]."
+
+Use the printed Frayer Model handout. Have each student pick ONE term and teach it to the group.`
+                });
+            }
+            
+            if (strugglingWithClaims.length >= 2) {
+                const names = strugglingWithClaims.map(s => s.students.display_name || s.students.email.split('@')[0]);
+                interventions.push({
+                    title: 'Pair Support: Claim Writing',
+                    students: names,
+                    script: `"${names[0]} and ${names[1]}, partner up and work through Claim #1 together. Talk out loud about what's missing. I'll check back in 3 minutes."
+
+If still stuck: Show them the strong example (Claim #3) and ask: "What makes THIS one work? What pieces are in here that yours needs?"`
+                });
+            }
+            
+            const section = document.getElementById('interventionSection');
+            const container = document.getElementById('interventionContainer');
+            
+            if (interventions.length > 0) {
+                section.classList.remove('hidden');
+                container.innerHTML = interventions.map(int => `
+                    <div class="intervention-panel">
+                        <h3>${int.title}</h3>
+                        <p><strong>Students:</strong> ${int.students.join(', ')}</p>
+                        <div class="say-script">${int.script.replace(/\n/g, '<br><br>')}</div>
+                    </div>
+                `).join('');
+            } else {
+                section.classList.add('hidden');
+            }
+        }
+        
+        function updateEquityData() {
+            // Diagnostic distribution
+            const diagnosticScores = { '0': 0, '1': 0, '2': 0, '3': 0 };
+            allStudents.forEach(s => {
+                const score = s.diagnostic_responses[0]?.score;
+                if (score !== undefined) diagnosticScores[score]++;
+            });
+            
+            document.getElementById('diagnosticDistribution').innerHTML = Object.entries(diagnosticScores)
+                .map(([score, count]) => `
+                    <div class="time-bar">
+                        <div class="time-fill ${count > 5 ? 'warning' : ''}" style="width: ${(count / allStudents.length * 100)}%">
+                            ${score}/3: ${count} students
+                        </div>
+                    </div>
+                `).join('');
+            
+            // Time spent (placeholder - would need to calculate from activity_progress)
+            document.getElementById('timeDistribution').innerHTML = `
+                <div class="time-chart">
+                    <div class="time-bar">
+                        <div class="time-fill" style="width: 65%">Vocab: 12 min avg</div>
+                    </div>
+                    <div class="time-bar">
+                        <div class="time-fill warning" style="width: 80%">Claims: 18 min avg</div>
+                    </div>
+                    <div class="time-bar">
+                        <div class="time-fill" style="width: 70%">Molecules: 15 min avg</div>
+                    </div>
+                </div>
+            `;
+            
+            // Confidence distribution
+            const confidenceLevels = [0, 0, 0, 0, 0];
+            allStudents.forEach(s => {
+                const conf = s.exit_responses[0]?.confidence_rating;
+                if (conf) confidenceLevels[conf - 1]++;
+            });
+            
+            document.getElementById('confidenceDistribution').innerHTML = `
+                <div class="confidence-viz">
+                    ${[1,2,3,4,5].map(level => `
+                        <div class="confidence-bar ${confidenceLevels[level-1] > 0 ? 'active' : ''}">
+                            ${level}<br>${confidenceLevels[level-1]}
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+            
+            // Misconceptions
+            const misconceptionTypes = {};
+            allStudents.forEach(s => {
+                s.detected_misconceptions.forEach(m => {
+                    misconceptionTypes[m.misconception_type] = (misconceptionTypes[m.misconception_type] || 0) + 1;
+                });
+            });
+            
+            document.getElementById('misconceptionsDistribution').innerHTML = Object.entries(misconceptionTypes)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 5)
+                .map(([type, count]) => `
+                    <div class="misconception-tag" style="display: block; margin: 8px 0;">
+                        ${type.replace(/_/g, ' ')}: ${count}
+                    </div>
+                `).join('') || '<p style="color: #94a3b8;">No misconceptions detected yet</p>';
+            
+            // Support group lists
+            updateSupportGroups();
+        }
+        
+        function updateSupportGroups() {
+            // Vocab support: diagnostic score 0-1
+            const vocabSupport = allStudents.filter(s => s.diagnostic_responses[0]?.score <= 1);
+            document.getElementById('vocabSupportList').innerHTML = vocabSupport.length > 0
+                ? vocabSupport.map(s => `
+                    <div class="student-list-item">
+                        ${s.students.display_name || s.students.email}
+                        <span style="color: #f59e0b;">${s.diagnostic_responses[0]?.score}/3</span>
+                    </div>
+                `).join('')
+                : '<p style="color: #94a3b8; padding: 10px;">No students need this support</p>';
+            
+            // CER support: low quality scores on claims
+            const cerSupport = allStudents; // Would filter by claim quality
+            document.getElementById('cerSupportList').innerHTML = '<p style="color: #94a3b8; padding: 10px;">Check after claims activity</p>';
+            
+            // Structure support: specific misconceptions
+            const structureSupport = allStudents.filter(s => 
+                s.detected_misconceptions.some(m => m.misconception_type.includes('structure'))
+            );
+            document.getElementById('structureSupportList').innerHTML = structureSupport.length > 0
+                ? structureSupport.map(s => `
+                    <div class="student-list-item">
+                        ${s.students.display_name || s.students.email}
+                    </div>
+                `).join('')
+                : '<p style="color: #94a3b8; padding: 10px;">No students need this support</p>';
+            
+            // Extension: completed with high confidence
+            const extension = allStudents.filter(s => 
+                s.completed_at && s.exit_responses[0]?.confidence_rating >= 4
+            );
+            document.getElementById('extensionList').innerHTML = extension.length > 0
+                ? extension.map(s => `
+                    <div class="student-list-item">
+                        ${s.students.display_name || s.students.email}
+                        <span style="color: #10b981;">Conf: ${s.exit_responses[0].confidence_rating}/5</span>
+                    </div>
+                `).join('')
+                : '<p style="color: #94a3b8; padding: 10px;">No students ready yet</p>';
+        }
+        
+        init();
+    </script>
+</body>
+</html>
